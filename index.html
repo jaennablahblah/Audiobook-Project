@@ -3,28 +3,62 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Step 1 — Audio Risk Test</title>
-    <script type="module" crossorigin src="./assets/index-C1UZeurw.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CZLdoId2.css">
+    <title>Step 2 — PDF to Text</title>
+    <script type="module" crossorigin src="./assets/index-CVy9pZJ9.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CCXOccMl.css">
   </head>
   <body>
     <main class="container">
-      <h1>Audio Risk Test</h1>
+      <h1>PDF to Text</h1>
       <p class="subtitle">
-        Generates and plays 20 sentences in a row locally with Piper.
+        Pick a single-column PDF to extract and clean its sentences right on your
+        device. Nothing is uploaded.
       </p>
 
-      <button id="test-btn" type="button">Start 20-sentence test</button>
+      <div class="picker-row">
+        <input
+          id="pdf-input"
+          class="sr-only"
+          type="file"
+          accept=".pdf,application/pdf"
+        />
+        <label for="pdf-input" class="file-btn">Choose a PDF file</label>
+        <button id="clear-btn" class="secondary-btn" type="button" hidden>
+          Clear
+        </button>
+      </div>
 
-      <p id="status" class="status">Ready.</p>
-      <p id="sentence" class="sentence">Tap the button above to begin.</p>
+      <p id="status" class="status">Ready. Choose a PDF to begin.</p>
 
-      <!-- One reused audio element for all 20 clips -->
-      <audio id="player" preload="auto"></audio>
+      <div id="warning" class="warning" hidden></div>
 
-      <section class="log-panel" aria-label="Event log">
-        <h2>Event log</h2>
-        <div id="log" class="log"></div>
+      <section id="summary" class="summary" hidden>
+        <p id="file-name" class="file-name"></p>
+        <div class="stats">
+          <div class="stat">
+            <span id="stat-pages" class="stat-value">0</span>
+            <span class="stat-label">Pages</span>
+          </div>
+          <div class="stat">
+            <span id="stat-words" class="stat-value">0</span>
+            <span class="stat-label">Words</span>
+          </div>
+          <div class="stat">
+            <span id="stat-sentences" class="stat-value">0</span>
+            <span class="stat-label">Sentences</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="results" class="results" hidden>
+        <div class="results-header">
+          <h2>Extracted sentences</h2>
+          <span id="shown-count" class="shown-count"></span>
+        </div>
+        <ol id="sentence-list" class="sentence-list"></ol>
+        <button id="load-more-btn" class="load-more-btn" type="button" hidden>
+          Show 50 more sentences
+        </button>
       </section>
     </main>
 
