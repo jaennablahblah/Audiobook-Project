@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Step 1 — Audio Risk Test</title>
+    <script type="module" crossorigin src="./assets/index-CKAeT-7C.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CZLdoId2.css">
+  </head>
+  <body>
+    <main class="container">
+      <h1>Audio Risk Test</h1>
+      <p class="subtitle">
+        Generates and plays 20 sentences in a row locally with Piper.
+      </p>
+
+      <button id="test-btn" type="button">Start 20-sentence test</button>
+
+      <p id="status" class="status">Ready.</p>
+      <p id="sentence" class="sentence">Tap the button above to begin.</p>
+
+      <!-- One reused audio element for all 20 clips -->
+      <audio id="player" preload="auto"></audio>
+
+      <section class="log-panel" aria-label="Event log">
+        <h2>Event log</h2>
+        <div id="log" class="log"></div>
+      </section>
+    </main>
+
+  </body>
+</html>
