@@ -3,16 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Step 3 — PDF Audiobook Player</title>
-    <script type="module" crossorigin src="./assets/index-DgygfV9q.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-C0Irp3kA.css">
+    <title>Step 4 — PDF Audiobook Library</title>
+    <script type="module" crossorigin src="./assets/index-IWrnjXmq.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-SQ_pFqw-.css">
   </head>
   <body>
     <main class="container">
       <h1>PDF Audiobook Player</h1>
       <p class="subtitle">
-        Pick a single-column PDF to extract and listen locally using Piper.
-        Nothing is uploaded.
+        Pick a single-column PDF to save it locally, stream instantly, and
+        resume where you left off. Nothing is uploaded.
       </p>
 
       <div class="picker-row">
@@ -22,17 +22,41 @@
           type="file"
           accept=".pdf,application/pdf"
         />
-        <label for="pdf-input" class="file-btn">Choose a PDF file</label>
-        <button id="clear-btn" class="secondary-btn" type="button" hidden>
-          Clear
+        <label for="pdf-input" class="file-btn">Add / Open PDF</label>
+        <button id="close-book-btn" class="secondary-btn" type="button" hidden>
+          Close book
         </button>
       </div>
 
-      <p id="status" class="status">Ready. Choose a PDF to begin.</p>
+      <p id="status" class="status">Ready. Add a PDF or open one from your library.</p>
       <div id="warning" class="warning" hidden></div>
+
+      <section id="library-section" class="library-section">
+        <div class="library-header">
+          <div>
+            <h2>Your Library</h2>
+            <p id="storage-info" class="storage-info">Checking local storage...</p>
+          </div>
+          <button id="clear-cache-btn" class="small-outline-btn" type="button" hidden>
+            Clear audio cache
+          </button>
+        </div>
+
+        <p id="library-empty" class="library-empty">
+          No saved books yet. Pick a PDF above to add it to your local library.
+        </p>
+
+        <ul id="library-list" class="library-list"></ul>
+
+        <p class="backup-note">
+          Books and audio are stored in this browser. Browsers can clear site
+          storage, so keep your original PDF files handy.
+        </p>
+      </section>
 
       <section id="summary" class="summary" hidden>
         <p id="file-name" class="file-name"></p>
+        <p id="saved-progress-note" class="saved-progress-note" hidden></p>
         <div class="stats">
           <div class="stat">
             <span id="stat-pages" class="stat-value">0</span>
@@ -65,11 +89,20 @@
         </div>
 
         <div class="action-row">
-          <button id="play-part-btn" class="primary-action-btn" type="button">
-            Build &amp; Play Part
+          <button id="stream-btn" class="primary-action-btn" type="button">
+            Play now (fast start)
           </button>
           <button id="stop-btn" class="secondary-btn" type="button" disabled>
             Stop
+          </button>
+        </div>
+
+        <div class="wav-action-row">
+          <button id="play-part-btn" class="outline-action-btn" type="button">
+            Build Part WAV (lock-screen)
+          </button>
+          <button id="play-all-btn" class="outline-action-btn" type="button">
+            Full PDF (1 file)
           </button>
         </div>
 
@@ -78,10 +111,69 @@
         </button>
 
         <p id="audio-status" class="audio-status">
-          Tap Build &amp; Play Part (or Play on any paragraph below).
+          Tap Play now to start speaking right away while chunks convert ahead.
         </p>
 
         <audio id="player" class="audio-player" controls preload="auto"></audio>
+
+        <!-- Always-visible live Speed & Speaker controls -->
+        <div class="quick-controls">
+          <div class="control-block">
+            <div class="control-header">
+              <span class="control-label">Speed</span>
+              <strong id="speed-value" class="speed-badge">0.95x</strong>
+            </div>
+            <input
+              id="speed-range"
+              class="speed-slider"
+              type="range"
+              min="0.75"
+              max="2"
+              step="0.05"
+              value="0.95"
+            />
+            <div class="speed-pills" role="group" aria-label="Speed presets">
+              <button class="speed-pill" type="button" data-speed="0.85">0.85x</button>
+              <button class="speed-pill" type="button" data-speed="1">1x</button>
+              <button class="speed-pill" type="button" data-speed="1.25">1.25x</button>
+              <button class="speed-pill" type="button" data-speed="1.5">1.5x</button>
+              <button class="speed-pill" type="button" data-speed="1.75">1.75x</button>
+              <button class="speed-pill" type="button" data-speed="2">2x</button>
+            </div>
+
+          <div class="control-block">
+            <div class="control-header">
+              <span class="control-label">Speaker</span>
+              <div class="engine-toggle" role="group" aria-label="Voice engine">
+                <button id="engine-piper-btn" class="engine-btn active" type="button">
+                  Piper AI
+                </button>
+                <button id="engine-browser-btn" class="engine-btn" type="button">
+                  Browser (instant)
+                </button>
+              </div>
+            </div>
+
+            <div id="piper-voice-row" class="voice-row">
+              <select id="voice-select" aria-label="Piper speaker">
+                <option value="en_US-hfc_female-medium">
+                  HFC Female (US, medium — default)
+                </option>
+              </select>
+              <button id="load-voices-btn" class="small-btn" type="button">
+                More voices
+              </button>
+            </div>
+
+            <div id="browser-voice-row" class="voice-row" hidden>
+              <select id="browser-voice-select" aria-label="Browser speaker"></select>
+            </div>
+
+            <small id="voice-note" class="field-note">
+              Switching Piper speaker while streaming jumps straight to your current paragraph. First use of a new voice downloads it once.
+            </small>
+          </div>
+        </div>
 
         <div id="now-reading" class="now-reading" hidden>
           <span id="now-reading-meta" class="now-reading-meta"></span>
@@ -89,27 +181,10 @@
         </div>
 
         <details class="settings-box">
-          <summary>Voice &amp; pacing settings</summary>
+          <summary>More pacing options</summary>
           <div class="settings-grid">
             <label class="field">
-              <span>Voice</span>
-              <div class="voice-row">
-                <select id="voice-select">
-                  <option value="en_US-hfc_female-medium">
-                    HFC Female (US, medium — default)
-                  </option>
-                </select>
-                <button id="load-voices-btn" class="small-btn" type="button">
-                  More voices
-                </button>
-              </div>
-              <small id="voice-note" class="field-note">
-                First use of any new voice downloads its model once (~60 MB).
-              </small>
-            </label>
-
-            <label class="field">
-              <span>Ellipsis (<code>...</code>) pacing</span>
+              <span>Ellipsis (<code>...</code>) pacing (Piper)</span>
               <select id="ellipsis-select">
                 <option value="comma">Natural comma pause (,)</option>
                 <option value="split-pause">Dramatic split pause (0.36s)</option>
@@ -117,21 +192,9 @@
               </select>
             </label>
 
-            <label class="field">
-              <span>Speed: <strong id="speed-value">0.95x</strong></span>
-              <input
-                id="speed-range"
-                type="range"
-                min="0.8"
-                max="1.3"
-                step="0.05"
-                value="0.95"
-              />
-            </label>
-
             <label class="checkbox-field">
               <input id="auto-next-toggle" type="checkbox" checked />
-              <span>Pre-build &amp; auto-play next Part</span>
+              <span>Pre-build &amp; auto-play next Part WAV</span>
             </label>
           </div>
         </details>
