@@ -3,16 +3,16 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Step 2 — PDF to Text</title>
-    <script type="module" crossorigin src="./assets/index-Dc4TG8Ge.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CCXOccMl.css">
+    <title>Step 3 — PDF Audiobook Player</title>
+    <script type="module" crossorigin src="./assets/index-DgygfV9q.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-C0Irp3kA.css">
   </head>
   <body>
     <main class="container">
-      <h1>PDF to Text</h1>
+      <h1>PDF Audiobook Player</h1>
       <p class="subtitle">
-        Pick a single-column PDF to extract and clean its sentences right on your
-        device. Nothing is uploaded.
+        Pick a single-column PDF to extract and listen locally using Piper.
+        Nothing is uploaded.
       </p>
 
       <div class="picker-row">
@@ -29,7 +29,6 @@
       </div>
 
       <p id="status" class="status">Ready. Choose a PDF to begin.</p>
-
       <div id="warning" class="warning" hidden></div>
 
       <section id="summary" class="summary" hidden>
@@ -44,20 +43,116 @@
             <span class="stat-label">Words</span>
           </div>
           <div class="stat">
-            <span id="stat-sentences" class="stat-value">0</span>
-            <span class="stat-label">Sentences</span>
+            <span id="stat-paragraphs" class="stat-value">0</span>
+            <span class="stat-label">Paragraphs</span>
+          </div>
+          <div class="stat">
+            <span id="stat-parts" class="stat-value">0</span>
+            <span class="stat-label">Parts</span>
           </div>
         </div>
       </section>
 
+      <section id="player-card" class="player-card" hidden>
+        <div class="part-nav">
+          <button id="prev-part-btn" class="icon-btn" type="button" aria-label="Previous part">
+            Prev
+          </button>
+          <select id="part-select" class="part-select" aria-label="Choose part"></select>
+          <button id="next-part-btn" class="icon-btn" type="button" aria-label="Next part">
+            Next
+          </button>
+        </div>
+
+        <div class="action-row">
+          <button id="play-part-btn" class="primary-action-btn" type="button">
+            Build &amp; Play Part
+          </button>
+          <button id="stop-btn" class="secondary-btn" type="button" disabled>
+            Stop
+          </button>
+        </div>
+
+        <button id="resume-btn" class="resume-btn" type="button" hidden>
+          Resume audio
+        </button>
+
+        <p id="audio-status" class="audio-status">
+          Tap Build &amp; Play Part (or Play on any paragraph below).
+        </p>
+
+        <audio id="player" class="audio-player" controls preload="auto"></audio>
+
+        <div id="now-reading" class="now-reading" hidden>
+          <span id="now-reading-meta" class="now-reading-meta"></span>
+          <p id="now-reading-text" class="now-reading-text"></p>
+        </div>
+
+        <details class="settings-box">
+          <summary>Voice &amp; pacing settings</summary>
+          <div class="settings-grid">
+            <label class="field">
+              <span>Voice</span>
+              <div class="voice-row">
+                <select id="voice-select">
+                  <option value="en_US-hfc_female-medium">
+                    HFC Female (US, medium — default)
+                  </option>
+                </select>
+                <button id="load-voices-btn" class="small-btn" type="button">
+                  More voices
+                </button>
+              </div>
+              <small id="voice-note" class="field-note">
+                First use of any new voice downloads its model once (~60 MB).
+              </small>
+            </label>
+
+            <label class="field">
+              <span>Ellipsis (<code>...</code>) pacing</span>
+              <select id="ellipsis-select">
+                <option value="comma">Natural comma pause (,)</option>
+                <option value="split-pause">Dramatic split pause (0.36s)</option>
+                <option value="raw">Raw ellipsis (...)</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span>Speed: <strong id="speed-value">0.95x</strong></span>
+              <input
+                id="speed-range"
+                type="range"
+                min="0.8"
+                max="1.3"
+                step="0.05"
+                value="0.95"
+              />
+            </label>
+
+            <label class="checkbox-field">
+              <input id="auto-next-toggle" type="checkbox" checked />
+              <span>Pre-build &amp; auto-play next Part</span>
+            </label>
+          </div>
+        </details>
+      </section>
+
       <section id="results" class="results" hidden>
         <div class="results-header">
-          <h2>Extracted sentences</h2>
+          <div class="view-tabs" role="tablist" aria-label="Text view">
+            <button id="tab-paragraphs" class="tab-btn active" type="button">
+              Paragraphs
+            </button>
+            <button id="tab-sentences" class="tab-btn" type="button">
+              Sentences
+            </button>
+          </div>
           <span id="shown-count" class="shown-count"></span>
         </div>
-        <ol id="sentence-list" class="sentence-list"></ol>
+
+        <ol id="text-list" class="text-list"></ol>
         <button id="load-more-btn" class="load-more-btn" type="button" hidden>
-          Show 50 more sentences
+          Show 50 more
         </button>
       </section>
     </main>
