@@ -127,6 +127,7 @@ async function handleFileSelect(event) {
     renderNextBatch();
     setStatus(`Done! Extracted ${result.sentences.length.toLocaleString()} sentences.`);
   } catch (err) {
+    console.error('PDF read error:', err);
     const isPassword = err && err.name === 'PasswordException';
     if (isPassword) {
       setStatus('This PDF is password-protected and cannot be opened.', true);

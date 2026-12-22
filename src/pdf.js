@@ -140,12 +140,14 @@ export async function extractSentencesFromPdf(file, onProgress) {
   const bytes = new Uint8Array(arrayBuffer);
 
   const loadingTask = pdfjsLib.getDocument({ data: bytes });
-  const pdf = await loadingTask.promise;
+  let pdf = null;
 
   const sentences = [];
   let wordCount = 0;
 
   try {
+    pdf = await loadingTask.promise;
+
     for (let pageNum = 1; pageNum <= pdf.numPages; pageNum += 1) {
       if (onProgress) {
         onProgress({ page: pageNum, totalPages: pdf.numPages });
@@ -179,6 +181,14 @@ export async function extractSentencesFromPdf(file, onProgress) {
       likelyScanned: pdf.numPages > 0 && wordCount < 10,
     };
   } finally {
-    await pdf.destroy();
+    try {
+      if (typeof loadingTask?.destroy === 'function') {
+        await loadingTask.destroy();
+      } else if (typeof pdf?.destroy === 'function') {
+        await pdf.destroy();
+      }
+    } catch {
+      // Ignore cleanup errors so extracted text still displays
+    }
   }
 }
