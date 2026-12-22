@@ -46,13 +46,11 @@ function itemsToLines(items) {
       const verticalGap = Math.abs(y - lastY);
 
       if (verticalGap > Math.max(12, lastHeight * 1.5)) {
-        // Larger jump usually means a new paragraph or heading
         flushLine();
         if (lines.length > 0 && lines[lines.length - 1] !== null) {
           lines.push(null);
         }
       } else if (verticalGap > 5 && currentLine.trim()) {
-        // Smaller jump catches line wraps even if hasEOL is missing
         flushLine();
       }
     }
@@ -84,7 +82,7 @@ function itemsToLines(items) {
   return lines;
 }
 
-// Rejoins wrapped lines into clean paragraphs and fixes hyphenated line breaks
+// Rejoins wrapped lines into clean paragraphs while preserving compound hyphens
 function linesToParagraphs(lines) {
   const paragraphs = [];
   let current = '';
@@ -103,8 +101,11 @@ function linesToParagraphs(lines) {
 
     if (!current) {
       current = line;
+    } else if (/[a-zA-Z]+-[a-zA-Z]+-$/.test(current) && /^[a-z]/.test(line)) {
+      // Keep hyphen in compound words broken across lines: "black-and-" + "white"
+      current += line;
     } else if (/[a-zA-Z]-$/.test(current) && /^[a-z]/.test(line)) {
-      // Fix broken words across lines: "sen-" + "tence" -> "sentence"
+      // Rejoin normal wrapped words: "sen-" + "tence" -> "sentence"
       current = current.slice(0, -1) + line;
     } else {
       current += ` ${line}`;
@@ -130,9 +131,20 @@ function splitParagraphIntoSentences(paragraph) {
     return results;
   }
 
-  // Fallback for very old browsers without Intl.Segmenter
   const matches = paragraph.match(/[^.!?]+[.!?]+["”’)\]]*|[^.!?]+$/g) ?? [paragraph];
   return matches.map((s) => s.trim()).filter(Boolean);
+}
+
+function looksLikeHeading(text, sentences) {
+  if (sentences.length !== 1) return false;
+  const trimmed = text.trim();
+  if (!trimmed || trimmed.length > 80) return false;
+  const words = trimmed.split(/\s+/).filter(Boolean).length;
+  if (words > 10) return false;
+  if (/^["'“‘]/.test(trimmed)) return false;
+  if (/^summary\s*:/i.test(trimmed)) return false;
+  if (/[.!?…"'”’\-—:;,]$/.test(trimmed)) return false;
+  return true;
 }
 
 export async function extractSentencesFromPdf(file, onProgress) {
@@ -142,6 +154,7 @@ export async function extractSentencesFromPdf(file, onProgress) {
   const loadingTask = pdfjsLib.getDocument({ data: bytes });
   let pdf = null;
 
+  const paragraphs = [];
   const sentences = [];
   let wordCount = 0;
 
@@ -156,18 +169,38 @@ export async function extractSentencesFromPdf(file, onProgress) {
       const page = await pdf.getPage(pageNum);
       const textContent = await page.getTextContent();
       const lines = itemsToLines(textContent.items);
-      const paragraphs = linesToParagraphs(lines);
+      const rawParagraphs = linesToParagraphs(lines);
 
-      for (const paragraph of paragraphs) {
-        const pageSentences = splitParagraphIntoSentences(paragraph);
+      for (const paragraphText of rawParagraphs) {
+        const pageSentences = splitParagraphIntoSentences(paragraphText);
+        if (pageSentences.length === 0) continue;
+
+        const paragraphId = paragraphs.length + 1;
+        const isHeading = looksLikeHeading(paragraphText, pageSentences);
+        const sentenceStart = sentences.length + 1;
+
         for (const text of pageSentences) {
           sentences.push({
             index: sentences.length + 1,
             page: pageNum,
+            paragraphId,
+            isHeading,
             text,
           });
           wordCount += text.split(/\s+/).filter(Boolean).length;
         }
+
+        const sentenceEnd = sentences.length;
+
+        paragraphs.push({
+          id: paragraphId,
+          page: pageNum,
+          isHeading,
+          text: paragraphText,
+          sentences: pageSentences,
+          sentenceStart,
+          sentenceEnd,
+        });
       }
 
       page.cleanup();
@@ -177,6 +210,7 @@ export async function extractSentencesFromPdf(file, onProgress) {
       fileName: file.name,
       pageCount: pdf.numPages,
       wordCount,
+      paragraphs,
       sentences,
       likelyScanned: pdf.numPages > 0 && wordCount < 10,
     };
