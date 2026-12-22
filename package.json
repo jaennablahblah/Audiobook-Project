@@ -1,7 +1,8 @@
 {
   "dependencies": {
     "@mintplex-labs/piper-tts-web": "^1.0.5",
-    "onnxruntime-web": "1.18.0"
+    "onnxruntime-web": "1.18.0",
+    "pdfjs-dist": "^6.5.438"
   },
   "devDependencies": {
     "gh-pages": "^6.3.0",
