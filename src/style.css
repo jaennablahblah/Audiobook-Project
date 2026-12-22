@@ -20,6 +20,12 @@ h1 {
   font-size: 1.5rem;
 }
 
+h2 {
+  margin: 0;
+  font-size: 1.12rem;
+  color: #102a43;
+}
+
 .subtitle {
   margin: 0 0 18px;
   color: #52606d;
@@ -69,6 +75,7 @@ h1 {
   border: none;
   border-radius: 10px;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .secondary-btn:disabled {
@@ -100,6 +107,171 @@ h1 {
   line-height: 1.4;
 }
 
+/* Library */
+.library-section {
+  margin-top: 18px;
+  padding: 16px;
+  background: #ffffff;
+  border: 1px solid #d9e2ec;
+  border-radius: 12px;
+}
+
+.library-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.storage-info {
+  margin: 3px 0 0;
+  font-size: 0.82rem;
+  color: #627d98;
+}
+
+.small-outline-btn {
+  padding: 7px 11px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #486581;
+  background: #f8fafc;
+  border: 1px solid #bcccdc;
+  border-radius: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.small-outline-btn:active {
+  background: #e4e7eb;
+}
+
+.library-empty {
+  margin: 6px 0;
+  font-size: 0.92rem;
+  color: #627d98;
+}
+
+.library-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.library-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  background: #f8fafc;
+  border: 1px solid #d9e2ec;
+  border-radius: 10px;
+}
+
+.library-card.is-active {
+  background: #eff6ff;
+  border-color: #2563eb;
+}
+
+.library-card-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.library-card-title {
+  margin: 0;
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: #102a43;
+  word-break: break-word;
+}
+
+.library-card-meta {
+  margin: 3px 0 0;
+  font-size: 0.8rem;
+  color: #52606d;
+}
+
+.library-progress-badge {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  background: #e2e8f0;
+  color: #334e68;
+}
+
+.library-progress-badge.in-progress {
+  background: #ccfbf1;
+  color: #0f766e;
+}
+
+.library-progress-badge.finished {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.library-card-actions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.open-btn {
+  padding: 8px 12px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #ffffff;
+  background: #2563eb;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.open-btn:active {
+  background: #1d4ed8;
+}
+
+.delete-btn {
+  padding: 8px 10px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #b91c1c;
+  background: #fee2e2;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.delete-btn:active {
+  background: #fecaca;
+}
+
+.backup-note {
+  margin: 12px 0 0;
+  font-size: 0.78rem;
+  color: #7b8794;
+  line-height: 1.4;
+}
+
+@media (max-width: 480px) {
+  .library-card {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .library-card-actions {
+    justify-content: flex-end;
+  }
+}
+
+/* Summary */
 .summary {
   margin-top: 16px;
   padding: 14px 16px;
@@ -109,9 +281,16 @@ h1 {
 }
 
 .file-name {
-  margin: 0 0 10px;
-  font-weight: 600;
+  margin: 0 0 6px;
+  font-weight: 700;
   word-break: break-word;
+}
+
+.saved-progress-note {
+  margin: 0 0 10px;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #0f766e;
 }
 
 .stats {
@@ -145,6 +324,7 @@ h1 {
   color: #52606d;
 }
 
+/* Player */
 .player-card {
   margin-top: 16px;
   padding: 16px;
@@ -208,6 +388,22 @@ h1 {
 
 .primary-action-btn:active {
   background: #0d5e58;
+}
+
+.outline-action-btn {
+  width: 100%;
+  padding: 12px;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #0f766e;
+  background: #f0fdfa;
+  border: 1.5px solid #0f766e;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.outline-action-btn:active {
+  background: #ccfbf1;
 }
 
 .resume-btn {
@@ -335,6 +531,7 @@ h1 {
   color: #334e68;
 }
 
+/* Text List */
 .results {
   margin-top: 22px;
 }
@@ -470,18 +667,116 @@ h1 {
   background: #bfdbfe;
 }
 
-.outline-action-btn {
-  width: 100%;
+.wav-action-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.wav-action-row .outline-action-btn {
+  padding: 10px;
+  font-size: 0.86rem;
+}
+
+@media (max-width: 480px) {
+  .wav-action-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.quick-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   padding: 12px;
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: #0f766e;
-  background: #f0fdfa;
-  border: 1.5px solid #0f766e;
+  background: #f8fafc;
+  border: 1px solid #d9e2ec;
   border-radius: 10px;
+}
+
+.control-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.control-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.control-label {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #334e68;
+}
+
+.speed-badge {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.86rem;
+  color: #0f766e;
+}
+
+.speed-slider {
+  width: 100%;
+  accent-color: #0f766e;
+}
+
+.speed-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.speed-pill {
+  flex: 1;
+  min-width: 48px;
+  padding: 6px 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #334e68;
+  background: #e4e7eb;
+  border: none;
+  border-radius: 7px;
   cursor: pointer;
 }
 
-.outline-action-btn:active {
-  background: #ccfbf1;
+.speed-pill.active {
+  color: #ffffff;
+  background: #0f766e;
+}
+
+.engine-toggle {
+  display: flex;
+  gap: 4px;
+  background: #e4e7eb;
+  padding: 3px;
+  border-radius: 8px;
+}
+
+.engine-btn {
+  padding: 5px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #486581;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.engine-btn.active {
+  color: #ffffff;
+  background: #2563eb;
+}
+
+.voice-row select {
+  padding: 9px 10px;
+  font-size: 0.9rem;
+  border: 1px solid #bcccdc;
+  border-radius: 8px;
+  background: #ffffff;
 }

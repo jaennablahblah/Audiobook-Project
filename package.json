@@ -1,6 +1,7 @@
 {
   "dependencies": {
     "@mintplex-labs/piper-tts-web": "^1.0.5",
+    "dexie": "^4.4.7",
     "onnxruntime-web": "1.18.0",
     "pdfjs-dist": "^6.5.438"
   },
