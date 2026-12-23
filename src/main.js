@@ -14,26 +14,41 @@ import {
 } from './audio.js';
 import {
   clearAllAudioCache,
+  clearCustomSoundFile,
   deleteBook,
   findExistingBook,
   getBookById,
   getCachedPartAudio,
   getCachedPartIndicesForBook,
   getCacheStats,
+  getCustomSoundFile,
   getSettings,
   listBooks,
   MAX_CACHED_PARTS,
   saveBook,
   saveCachedPart,
+  saveCustomSoundFile,
   saveSettings,
   touchBookOpened,
   updateBookProgress,
 } from './db.js';
+import {
+  hasCustomSoundLoaded,
+  pauseAmbience,
+  setAmbientType,
+  setAmbientVolume,
+  setCustomSoundBlob,
+  startAmbience,
+  stopAmbience,
+  unlockAmbience,
+  unlockAndAttachNarration,
+} from './ambience.js';
 
 const LIST_BATCH_SIZE = 50;
 const SINGLE_FILE_WARN_CHARS = 35000;
 const PROGRESS_SAVE_INTERVAL_MS = 5000;
 const STREAM_LOOKAHEAD = 4;
+const MAX_CUSTOM_SOUND_BYTES = 15 * 1024 * 1024; // 15 MB safety limit
 
 // Library & file elements
 const pdfInput = document.getElementById('pdf-input');
@@ -85,6 +100,18 @@ const speedPills = Array.from(document.querySelectorAll('.speed-pill'));
 const ellipsisSelect = document.getElementById('ellipsis-select');
 const autoNextToggle = document.getElementById('auto-next-toggle');
 
+// Step 5: Background Ambience elements
+const soundsToggle = document.getElementById('sounds-toggle');
+const soundPreviewBtn = document.getElementById('sound-preview-btn');
+const soundTypeSelect = document.getElementById('sound-type-select');
+const soundVolumeRange = document.getElementById('sound-volume-range');
+const soundVolumeValueEl = document.getElementById('sound-volume-value');
+const customSoundRow = document.getElementById('custom-sound-row');
+const customSoundInput = document.getElementById('custom-sound-input');
+const customSoundNameEl = document.getElementById('custom-sound-name');
+const customSoundClearBtn = document.getElementById('custom-sound-clear-btn');
+const soundNoteEl = document.getElementById('sound-note');
+
 // Text list elements
 const resultsEl = document.getElementById('results');
 const tabParagraphsBtn = document.getElementById('tab-paragraphs');
@@ -120,6 +147,7 @@ let isPlayingActive = false;
 let isUnlockingSilent = false;
 let isSwappingSrc = false;
 let isSeekingResume = false;
+let isPreviewingAmbience = false;
 let playMode = null; // 'stream' | 'part' | 'all' | 'browser' | null
 let currentPartIdx = 0;
 let currentBrowserParagraphIdx = 0;
@@ -130,15 +158,16 @@ let silentUrl = null;
 let lastProgressSavedAt = 0;
 let metadataSeekCleanup = null;
 let speedSaveTimer = null;
+let soundVolumeSaveTimer = null;
 
-// Streaming queue state (starts speaking on chunk 1!)
-const streamClips = new Map(); // planIdx -> { url, planItem }
-const streamWaiters = new Map(); // planIdx -> resolve
+// Streaming queue state
+const streamClips = new Map();
+const streamWaiters = new Map();
 let streamSpaceWaiter = null;
 let activeStreamCancel = null;
 let currentStreamUrl = null;
 
-// Part WAV caches (Dexie persists blobs)
+// Part WAV caches
 const partCache = new Map();
 const inFlightPrebuilds = new Map();
 
@@ -185,7 +214,6 @@ function applySpeed() {
   const rate = getSpeedRate();
   speedValueEl.textContent = `${rate.toFixed(2)}x`;
   updateSpeedPillHighlight(rate);
-  // Set BOTH defaultPlaybackRate and playbackRate so Chrome never resets on src swaps
   audio.defaultPlaybackRate = rate;
   audio.playbackRate = rate;
   if ('preservesPitch' in audio) {
@@ -198,6 +226,43 @@ function scheduleSaveSpeed(rate) {
   speedSaveTimer = setTimeout(() => {
     saveSettings({ speed: rate });
   }, 250);
+}
+
+// ---------- Ambience helpers ----------
+
+function setSoundNote(text) {
+  soundNoteEl.textContent = text;
+}
+
+function updatePreviewButtonUI() {
+  soundPreviewBtn.textContent = isPreviewingAmbience ? 'Stop preview' : 'Preview';
+  soundPreviewBtn.classList.toggle('is-active', isPreviewingAmbience);
+}
+
+function updateCustomSoundUI(meta = null) {
+  const isCustom = soundTypeSelect.value === 'custom';
+  customSoundRow.hidden = !isCustom;
+  if (meta && meta.name) {
+    customSoundNameEl.textContent = `${meta.name} (${formatBytes(meta.size)})`;
+    customSoundClearBtn.hidden = false;
+  } else if (!hasCustomSoundLoaded()) {
+    customSoundNameEl.textContent = 'No file selected';
+    customSoundClearBtn.hidden = true;
+  }
+}
+
+async function syncAmbienceToPlayback() {
+  if (!soundsToggle.checked) {
+    if (!isPreviewingAmbience) pauseAmbience();
+    return;
+  }
+
+  isPreviewingAmbience = false;
+  updatePreviewButtonUI();
+  const res = await startAmbience();
+  if (!res.ok && res.reason) {
+    setSoundNote(res.reason);
+  }
 }
 
 function clearMetadataSeek() {
@@ -290,6 +355,8 @@ function revokeSilentUrl() {
 }
 
 function unlockAudioOnTap() {
+  // Attach <audio> to shared Web Audio mix & resume AudioContext on user gesture
+  unlockAndAttachNarration(audio);
   revokeSilentUrl();
   silentUrl = createSilentWavUrl();
   isUnlockingSilent = true;
@@ -617,7 +684,7 @@ function persistProgress(force = false, overrides = null) {
   });
 }
 
-function stopPlayback({ resetStatus = true, saveFirst = true } = {}) {
+function stopPlayback({ resetStatus = true, saveFirst = true, keepAmbience = false } = {}) {
   if (saveFirst && isPlayingActive) {
     persistProgress(true);
   }
@@ -626,6 +693,10 @@ function stopPlayback({ resetStatus = true, saveFirst = true } = {}) {
   clearStreamQueue();
   clearMetadataSeek();
   cancelBrowserSpeech();
+
+  if (!keepAmbience && !isPreviewingAmbience) {
+    stopAmbience();
+  }
 
   isPlayingActive = false;
   isUnlockingSilent = false;
@@ -652,7 +723,9 @@ function stopPlayback({ resetStatus = true, saveFirst = true } = {}) {
 }
 
 function closeBook() {
-  stopPlayback({ resetStatus: false, saveFirst: true });
+  isPreviewingAmbience = false;
+  updatePreviewButtonUI();
+  stopPlayback({ resetStatus: false, saveFirst: true, keepAmbience: false });
   clearPartCache();
   currentBookId = null;
   bookTitle = '';
@@ -784,7 +857,7 @@ function renderNextBatch() {
 }
 
 async function openBookRecord(book, { statusMessage = null, scrollToBook = false } = {}) {
-  stopPlayback({ resetStatus: false, saveFirst: Boolean(currentBookId) });
+  stopPlayback({ resetStatus: false, saveFirst: Boolean(currentBookId), keepAmbience: isPreviewingAmbience });
   clearPartCache();
   cancelPrebuildsExcept();
   showWarning('');
@@ -856,16 +929,17 @@ async function openBookRecord(book, { statusMessage = null, scrollToBook = false
   }
 }
 
-// ---------- Instant Browser Voice Mode (0s wait, instant speed/speaker swap) ----------
+// ---------- Instant Browser Voice Mode ----------
 
-function startBrowserSpeechFromParagraph(paragraphId = null) {
+function startBrowserSpeechFromParagraph(paragraphId = null, { keepAmbience = false } = {}) {
   if (!('speechSynthesis' in window)) {
     setAudioStatus('Built-in browser speech is not available here — switch to Piper AI.', true);
     return;
   }
   if (allParagraphs.length === 0) return;
 
-  stopPlayback({ resetStatus: false, saveFirst: false });
+  unlockAmbience();
+  stopPlayback({ resetStatus: false, saveFirst: false, keepAmbience });
 
   let startIdx = 0;
   if (paragraphId !== null) {
@@ -881,6 +955,10 @@ function startBrowserSpeechFromParagraph(paragraphId = null) {
   stopBtn.disabled = false;
   resumeBtn.hidden = true;
 
+  if (soundsToggle.checked) {
+    syncAmbienceToPlayback();
+  }
+
   speakBrowserParagraph(startIdx, myRunId);
 }
 
@@ -894,6 +972,7 @@ function speakBrowserParagraph(idx, myRunId) {
       lastParagraphId: lastP ? lastP.id : null,
       isFinished: true,
     });
+    stopAmbience();
     setAudioStatus('Finished reading the full PDF.');
     isPlayingActive = false;
     stopBtn.disabled = true;
@@ -927,6 +1006,7 @@ function speakBrowserParagraph(idx, myRunId) {
   utterance.onerror = (event) => {
     if (!isPlayingActive || myRunId !== runId) return;
     if (event.error === 'canceled' || event.error === 'interrupted') return;
+    stopAmbience();
     setAudioStatus(`Browser speech error: ${event.error}`, true);
     isPlayingActive = false;
     stopBtn.disabled = true;
@@ -938,7 +1018,7 @@ function speakBrowserParagraph(idx, myRunId) {
   window.speechSynthesis.speak(utterance);
 }
 
-// ---------- Fast-Start Piper Streaming (starts on chunk 1!) ----------
+// ---------- Fast-Start Piper Streaming ----------
 
 function playStreamBlob(url, myRunId) {
   return new Promise((resolve, reject) => {
@@ -1095,10 +1175,10 @@ async function consumeStream(plan, startIdx, myRunId) {
   }
 }
 
-function startPiperStream(startParagraphId = null, { fromUserTap = true } = {}) {
+function startPiperStream(startParagraphId = null, { fromUserTap = true, keepAmbience = false } = {}) {
   if (allParagraphs.length === 0) return;
 
-  stopPlayback({ resetStatus: false, saveFirst: false });
+  stopPlayback({ resetStatus: false, saveFirst: false, keepAmbience });
 
   const plan = buildSpeechPlan(allParagraphs, ellipsisSelect.value);
   if (plan.length === 0) return;
@@ -1124,15 +1204,16 @@ function startPiperStream(startParagraphId = null, { fromUserTap = true } = {}) 
   consumeStream(plan, startIdx, myRunId);
 }
 
-function startFromParagraph(paragraphId) {
+function startFromParagraph(paragraphId, { keepAmbience = false } = {}) {
+  const preserveSound = keepAmbience || (soundsToggle.checked && (isPlayingActive || isPreviewingAmbience));
   if (activeEngine === 'browser') {
-    startBrowserSpeechFromParagraph(paragraphId);
+    startBrowserSpeechFromParagraph(paragraphId, { keepAmbience: preserveSound });
   } else {
-    startPiperStream(paragraphId, { fromUserTap: true });
+    startPiperStream(paragraphId, { fromUserTap: true, keepAmbience: preserveSound });
   }
 }
 
-// ---------- Combined WAV Builders (offline cache & Android lock-screen safe) ----------
+// ---------- Combined WAV Builders ----------
 
 async function synthesizePlanToWav(plan, voiceId, onProgress, isCancelled) {
   const segments = [];
@@ -1395,10 +1476,14 @@ function startAudioPlayback(url, offsets, myRunId, statusText, startAtSec = 0) {
     });
 }
 
-async function playPart(partIdx, { fromUserTap = true, startAtSec = 0 } = {}) {
+async function playPart(partIdx, { fromUserTap = true, startAtSec = 0, keepAmbience = false } = {}) {
   if (!currentBookId || partIdx < 0 || partIdx >= parts.length) return;
 
-  stopPlayback({ resetStatus: false, saveFirst: false });
+  if (fromUserTap) {
+    unlockAndAttachNarration(audio);
+  }
+
+  stopPlayback({ resetStatus: false, saveFirst: false, keepAmbience });
 
   runId += 1;
   const myRunId = runId;
@@ -1492,7 +1577,7 @@ async function playAllAsOneFile() {
     if (!ok) return;
   }
 
-  stopPlayback({ resetStatus: false, saveFirst: false });
+  stopPlayback({ resetStatus: false, saveFirst: false, keepAmbience: isPreviewingAmbience });
 
   runId += 1;
   const myRunId = runId;
@@ -1575,7 +1660,7 @@ async function handleDeleteBook(book) {
 
 async function handleClearCache() {
   const ok = window.confirm(
-    'Delete all cached Part WAV files to free space? Your saved books and reading progress will be kept.'
+    'Delete all cached Part WAV files to free space? Your saved books, progress, and custom ambient sound will be kept.'
   );
   if (!ok) return;
 
@@ -1592,7 +1677,7 @@ async function handleFileSelect(event) {
   const file = event.target.files?.[0];
   if (!file) return;
 
-  stopPlayback({ resetStatus: false, saveFirst: Boolean(currentBookId) });
+  stopPlayback({ resetStatus: false, saveFirst: Boolean(currentBookId), keepAmbience: isPreviewingAmbience });
   showWarning('');
   setStatus(`Reading "${file.name}"...`);
 
@@ -1685,9 +1770,9 @@ async function switchEngine(nextEngine) {
   updateEngineUI();
 
   if (wasPlaying && allParagraphs.length > 0) {
-    startFromParagraph(currentParagraphId);
+    startFromParagraph(currentParagraphId, { keepAmbience: soundsToggle.checked });
   } else {
-    stopPlayback({ resetStatus: false, saveFirst: false });
+    stopPlayback({ resetStatus: false, saveFirst: false, keepAmbience: isPreviewingAmbience });
     setAudioStatus(
       nextEngine === 'browser'
         ? 'Switched to Browser (instant) — tap Play for 0-second start.'
@@ -1697,7 +1782,10 @@ async function switchEngine(nextEngine) {
 }
 
 async function initApp() {
-  const settings = await getSettings();
+  const [settings, savedCustom] = await Promise.all([
+    getSettings(),
+    getCustomSoundFile(),
+  ]);
 
   if (
     settings.voiceId &&
@@ -1715,6 +1803,21 @@ async function initApp() {
   speedRange.value = String(settings.speed ?? 0.95);
   autoNextToggle.checked = Boolean(settings.autoNext);
 
+  // Hydrate Step 5 ambience settings
+  soundsToggle.checked = Boolean(settings.soundsOn);
+  const vol = typeof settings.soundVolume === 'number' ? settings.soundVolume : 0.35;
+  soundVolumeRange.value = String(vol);
+  soundVolumeValueEl.textContent = `${Math.round(vol * 100)}%`;
+  soundTypeSelect.value = settings.soundType || 'rain';
+  setAmbientVolume(vol);
+  if (savedCustom?.blob) {
+    setCustomSoundBlob(savedCustom.blob);
+    updateCustomSoundUI(savedCustom);
+  } else {
+    updateCustomSoundUI(null);
+  }
+  setAmbientType(soundTypeSelect.value);
+
   refreshBrowserVoices();
   if ('speechSynthesis' in window) {
     window.speechSynthesis.addEventListener('voiceschanged', refreshBrowserVoices);
@@ -1722,6 +1825,7 @@ async function initApp() {
 
   applySpeed();
   updateEngineUI();
+  updatePreviewButtonUI();
   await refreshLibrary();
 }
 
@@ -1743,6 +1847,9 @@ audio.addEventListener('playing', () => {
   if (!isPlayingActive) return;
   resumeBtn.hidden = true;
   applySpeed();
+  if (soundsToggle.checked) {
+    syncAmbienceToPlayback();
+  }
   if ('mediaSession' in navigator) {
     navigator.mediaSession.playbackState = 'playing';
   }
@@ -1752,6 +1859,9 @@ audio.addEventListener('pause', () => {
   if (isUnlockingSilent || !isPlayingActive || audio.ended || isSwappingSrc) return;
   resumeBtn.hidden = false;
   persistProgress(true);
+  if (!isPreviewingAmbience) {
+    pauseAmbience();
+  }
   if ('mediaSession' in navigator) {
     navigator.mediaSession.playbackState = 'paused';
   }
@@ -1767,7 +1877,11 @@ audio.addEventListener('ended', () => {
     autoNextToggle.checked &&
     currentPartIdx + 1 < parts.length
   ) {
-    playPart(currentPartIdx + 1, { fromUserTap: false, startAtSec: 0 });
+    playPart(currentPartIdx + 1, {
+      fromUserTap: false,
+      startAtSec: 0,
+      keepAmbience: soundsToggle.checked,
+    });
     return;
   }
 
@@ -1780,6 +1894,10 @@ audio.addEventListener('ended', () => {
       lastParagraphId: lastP ? lastP.id : null,
       isFinished: playMode === 'all' || currentPartIdx >= lastPart,
     });
+  }
+
+  if (!isPreviewingAmbience) {
+    stopAmbience();
   }
 
   if (playMode === 'part') {
@@ -1808,6 +1926,7 @@ window.addEventListener('pagehide', () => {
 
 if ('mediaSession' in navigator) {
   navigator.mediaSession.setActionHandler('play', () => {
+    unlockAmbience();
     audio.play().catch(() => {});
   });
   navigator.mediaSession.setActionHandler('pause', () => {
@@ -1817,9 +1936,15 @@ if ('mediaSession' in navigator) {
     if (parts.length > 0 && currentPartIdx > 0) {
       const target = currentPartIdx - 1;
       if (playMode === 'stream' || playMode === 'browser') {
-        startFromParagraph(parts[target].paragraphs[0].id);
+        startFromParagraph(parts[target].paragraphs[0].id, {
+          keepAmbience: soundsToggle.checked,
+        });
       } else {
-        playPart(target, { fromUserTap: false, startAtSec: 0 });
+        playPart(target, {
+          fromUserTap: false,
+          startAtSec: 0,
+          keepAmbience: soundsToggle.checked,
+        });
       }
     }
   });
@@ -1827,9 +1952,15 @@ if ('mediaSession' in navigator) {
     if (parts.length > 0 && currentPartIdx + 1 < parts.length) {
       const target = currentPartIdx + 1;
       if (playMode === 'stream' || playMode === 'browser') {
-        startFromParagraph(parts[target].paragraphs[0].id);
+        startFromParagraph(parts[target].paragraphs[0].id, {
+          keepAmbience: soundsToggle.checked,
+        });
       } else {
-        playPart(target, { fromUserTap: false, startAtSec: 0 });
+        playPart(target, {
+          fromUserTap: false,
+          startAtSec: 0,
+          keepAmbience: soundsToggle.checked,
+        });
       }
     }
   });
@@ -1895,7 +2026,11 @@ playPartBtn.addEventListener('click', () => {
     savedProgress.lastTime >= 2
       ? savedProgress.lastTime
       : 0;
-  playPart(idx, { fromUserTap: true, startAtSec: resumeSec });
+  playPart(idx, {
+    fromUserTap: true,
+    startAtSec: resumeSec,
+    keepAmbience: soundsToggle.checked && (isPlayingActive || isPreviewingAmbience),
+  });
 });
 
 playAllBtn.addEventListener('click', playAllAsOneFile);
@@ -1903,6 +2038,7 @@ playAllBtn.addEventListener('click', playAllAsOneFile);
 stopBtn.addEventListener('click', () => stopPlayback());
 
 resumeBtn.addEventListener('click', () => {
+  unlockAndAttachNarration(audio);
   isSwappingSrc = false;
   audio.play().catch((err) => {
     const msg = err instanceof Error ? err.message : String(err);
@@ -1914,7 +2050,6 @@ function handleSpeedChange(rate) {
   speedRange.value = String(rate);
   applySpeed();
   scheduleSaveSpeed(rate);
-  // Instant restart on current paragraph when using Browser speech engine
   if (isPlayingActive && playMode === 'browser') {
     runId += 1;
     const myRunId = runId;
@@ -1948,9 +2083,11 @@ voiceSelect.addEventListener('change', async () => {
   await refreshCachedPartIndicators();
 
   if (wasPlaying && allParagraphs.length > 0) {
-    // Hot-swap immediately in streaming mode from the current paragraph (~2s if cached)
     setAudioStatus('Switching Piper speaker on current paragraph...');
-    startPiperStream(currentParagraphId, { fromUserTap: true });
+    startPiperStream(currentParagraphId, {
+      fromUserTap: true,
+      keepAmbience: soundsToggle.checked,
+    });
   } else {
     setAudioStatus('Piper speaker updated — tap Play now to stream.');
   }
@@ -1976,6 +2113,7 @@ ellipsisSelect.addEventListener('change', async () => {
   if (isPlayingActive && playMode === 'stream') {
     startPiperStream(lastHighlightedId ?? savedProgress.lastParagraphId, {
       fromUserTap: true,
+      keepAmbience: soundsToggle.checked,
     });
   } else {
     setAudioStatus('Ellipsis pacing updated.');
@@ -1983,5 +2121,109 @@ ellipsisSelect.addEventListener('change', async () => {
 });
 
 loadVoicesBtn.addEventListener('click', handleLoadVoices);
+
+// Step 5: Background Ambience UI listeners
+soundsToggle.addEventListener('change', async () => {
+  unlockAmbience();
+  const enabled = soundsToggle.checked;
+  await saveSettings({ soundsOn: enabled });
+
+  if (enabled) {
+    const narrationRunning = isPlayingActive && (!audio.paused || playMode === 'browser');
+    if (narrationRunning) {
+      const res = await startAmbience();
+      if (!res.ok && res.reason) setSoundNote(res.reason);
+      else setSoundNote('Background ambience active — mixed with narration.');
+    } else {
+      setSoundNote('Ambience enabled — starts automatically with playback (or tap Preview).');
+    }
+  } else {
+    isPreviewingAmbience = false;
+    updatePreviewButtonUI();
+    pauseAmbience();
+    setSoundNote('Background ambience off.');
+  }
+});
+
+soundTypeSelect.addEventListener('change', async () => {
+  unlockAmbience();
+  const nextType = soundTypeSelect.value;
+  await saveSettings({ soundType: nextType });
+  updateCustomSoundUI();
+  setAmbientType(nextType);
+
+  if (nextType === 'custom' && !hasCustomSoundLoaded()) {
+    setSoundNote('Pick a local CC0 audio file (MP3, WAV, or OGG, up to 15 MB).');
+  } else {
+    setSoundNote('Built-in sounds are generated locally (0 MB, offline-ready). For custom loops, filter Freesound by CC0 (zero).');
+  }
+});
+
+soundVolumeRange.addEventListener('input', () => {
+  const vol = Number(soundVolumeRange.value) || 0;
+  soundVolumeValueEl.textContent = `${Math.round(vol * 100)}%`;
+  setAmbientVolume(vol);
+
+  clearTimeout(soundVolumeSaveTimer);
+  soundVolumeSaveTimer = setTimeout(() => {
+    saveSettings({ soundVolume: vol });
+  }, 150);
+});
+
+soundPreviewBtn.addEventListener('click', async () => {
+  unlockAmbience();
+  if (isPreviewingAmbience) {
+    isPreviewingAmbience = false;
+    updatePreviewButtonUI();
+    pauseAmbience();
+    setSoundNote('Preview stopped.');
+    return;
+  }
+
+  const res = await startAmbience();
+  if (!res.ok) {
+    if (res.reason) setSoundNote(res.reason);
+    return;
+  }
+  isPreviewingAmbience = true;
+  updatePreviewButtonUI();
+  setSoundNote('Previewing ambience — adjust volume or switch sounds live.');
+});
+
+customSoundInput.addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  customSoundInput.value = '';
+  if (!file) return;
+
+  if (file.size > MAX_CUSTOM_SOUND_BYTES) {
+    setSoundNote(`File is ${formatBytes(file.size)} — please pick a shorter loop under 15 MB.`);
+    return;
+  }
+
+  try {
+    const savedMeta = await saveCustomSoundFile(file);
+    setCustomSoundBlob(file);
+    updateCustomSoundUI(savedMeta);
+    soundTypeSelect.value = 'custom';
+    await saveSettings({ soundType: 'custom' });
+    setAmbientType('custom');
+    setSoundNote(`Saved "${savedMeta.name}" locally in this browser.`);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    setSoundNote(`Could not save sound file: ${msg}`);
+  }
+});
+
+customSoundClearBtn.addEventListener('click', async () => {
+  await clearCustomSoundFile();
+  setCustomSoundBlob(null);
+  updateCustomSoundUI(null);
+  if (soundTypeSelect.value === 'custom') {
+    soundTypeSelect.value = 'rain';
+    await saveSettings({ soundType: 'rain' });
+    setAmbientType('rain');
+  }
+  setSoundNote('Custom sound removed — switched back to Soft rain.');
+});
 
 initApp();

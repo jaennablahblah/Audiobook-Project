@@ -780,3 +780,102 @@ h2 {
   border-radius: 8px;
   background: #ffffff;
 }
+
+/* Step 5: Background Ambience */
+.ambience-block {
+  border-top: 1px solid #d9e2ec;
+  padding-top: 10px;
+}
+
+.ambience-toggle-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.ambience-toggle-label input[type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  accent-color: #0f766e;
+  cursor: pointer;
+}
+
+.ambience-row {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 10px;
+  align-items: center;
+}
+
+.ambience-row select {
+  padding: 9px 10px;
+  font-size: 0.9rem;
+  border: 1px solid #bcccdc;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1f2933;
+  min-width: 0;
+}
+
+.volume-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.volume-badge {
+  min-width: 38px;
+  text-align: right;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.82rem;
+  color: #0f766e;
+}
+
+.custom-sound-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 10px;
+  background: #ffffff;
+  border: 1px dashed #bcccdc;
+  border-radius: 8px;
+}
+
+.file-pill-btn {
+  display: inline-block;
+}
+
+.custom-sound-name {
+  flex: 1;
+  min-width: 120px;
+  font-size: 0.82rem;
+  color: #486581;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.delete-mini-btn {
+  padding: 5px 9px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #b91c1c;
+  background: #fee2e2;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.small-btn.is-active {
+  color: #ffffff;
+  background: #0f766e;
+}
+
+@media (max-width: 480px) {
+  .ambience-row {
+    grid-template-columns: 1fr;
+  }
+}

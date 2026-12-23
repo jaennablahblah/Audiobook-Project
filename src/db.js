@@ -10,8 +10,9 @@ export const DEFAULT_SETTINGS = {
   ellipsisMode: 'comma',
   speed: 0.95,
   autoNext: true,
-  soundsOn: false, // Reserved for Step 5
-  soundVolume: 0.35, // Reserved for Step 5
+  soundsOn: false,
+  soundVolume: 0.35,
+  soundType: 'rain', // 'rain' | 'fireplace' | 'brown' | 'pink' | 'wind' | 'custom'
 };
 
 const db = new Dexie('AudiobookWebAppDB');
@@ -256,5 +257,38 @@ export async function getCacheStats() {
     return { cachedParts, cachedBytes, browserUsageBytes };
   } catch {
     return { cachedParts: 0, cachedBytes: 0, browserUsageBytes: null };
+  }
+}
+
+// ---------- Custom Ambient Sound File (stored in settings table) ----------
+
+const CUSTOM_SOUND_KEY = 'customSoundFile';
+
+export async function saveCustomSoundFile(file) {
+  const payload = {
+    name: file.name,
+    type: file.type || 'audio/mpeg',
+    blob: file,
+    size: file.size,
+  };
+  await db.settings.put({ key: CUSTOM_SOUND_KEY, value: payload });
+  return { name: payload.name, type: payload.type, size: payload.size };
+}
+
+export async function getCustomSoundFile() {
+  try {
+    const row = await db.settings.get(CUSTOM_SOUND_KEY);
+    return row?.value ?? null;
+  } catch (err) {
+    console.warn('Could not load custom sound file:', err);
+    return null;
+  }
+}
+
+export async function clearCustomSoundFile() {
+  try {
+    await db.settings.delete(CUSTOM_SOUND_KEY);
+  } catch (err) {
+    console.warn('Could not remove custom sound file:', err);
   }
 }
