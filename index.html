@@ -3,16 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Step 4 — PDF Audiobook Library</title>
-    <script type="module" crossorigin src="./assets/index-IWrnjXmq.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-SQ_pFqw-.css">
+    <title>Step 5 — PDF Audiobook Player</title>
+    <script type="module" crossorigin src="./assets/index-Cdh8zZhd.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DlZsOk3D.css">
   </head>
   <body>
     <main class="container">
       <h1>PDF Audiobook Player</h1>
       <p class="subtitle">
-        Pick a single-column PDF to save it locally, stream instantly, and
-        resume where you left off. Nothing is uploaded.
+        Pick a single-column PDF to save it locally, stream instantly with
+        optional background ambience, and resume where you left off. Nothing is
+        uploaded.
       </p>
 
       <div class="picker-row">
@@ -116,7 +117,7 @@
 
         <audio id="player" class="audio-player" controls preload="auto"></audio>
 
-        <!-- Always-visible live Speed & Speaker controls -->
+        <!-- Always-visible live Speed, Speaker & Background Ambience controls -->
         <div class="quick-controls">
           <div class="control-block">
             <div class="control-header">
@@ -140,6 +141,7 @@
               <button class="speed-pill" type="button" data-speed="1.75">1.75x</button>
               <button class="speed-pill" type="button" data-speed="2">2x</button>
             </div>
+          </div>
 
           <div class="control-block">
             <div class="control-header">
@@ -171,6 +173,63 @@
 
             <small id="voice-note" class="field-note">
               Switching Piper speaker while streaming jumps straight to your current paragraph. First use of a new voice downloads it once.
+            </small>
+          </div>
+
+          <div class="control-block ambience-block">
+            <div class="control-header">
+              <label class="ambience-toggle-label" for="sounds-toggle">
+                <input id="sounds-toggle" type="checkbox" />
+                <span class="control-label">Background ambience</span>
+              </label>
+              <button id="sound-preview-btn" class="small-btn" type="button">
+                Preview
+              </button>
+            </div>
+
+            <div class="ambience-row">
+              <select id="sound-type-select" aria-label="Background sound">
+                <option value="rain">Soft rain</option>
+                <option value="fireplace">Fireplace</option>
+                <option value="brown">Brown noise (deep hum)</option>
+                <option value="pink">Pink noise (gentle wash)</option>
+                <option value="wind">Evening wind</option>
+                <option value="custom">Custom file (local CC0)</option>
+              </select>
+
+              <div class="volume-control">
+                <input
+                  id="sound-volume-range"
+                  class="speed-slider"
+                  type="range"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value="0.35"
+                  aria-label="Ambience volume"
+                />
+                <strong id="sound-volume-value" class="volume-badge">35%</strong>
+              </div>
+            </div>
+
+            <div id="custom-sound-row" class="custom-sound-row" hidden>
+              <input
+                id="custom-sound-input"
+                class="sr-only"
+                type="file"
+                accept="audio/*"
+              />
+              <label for="custom-sound-input" class="small-outline-btn file-pill-btn">
+                Choose sound file
+              </label>
+              <span id="custom-sound-name" class="custom-sound-name">No file selected</span>
+              <button id="custom-sound-clear-btn" class="delete-mini-btn" type="button" hidden>
+                Remove
+              </button>
+            </div>
+
+            <small id="sound-note" class="field-note">
+              Built-in sounds are generated locally (0 MB, offline-ready). For custom loops, filter Freesound by CC0 (zero).
             </small>
           </div>
         </div>
